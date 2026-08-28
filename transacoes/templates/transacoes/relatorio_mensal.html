@@ -5,7 +5,11 @@
 {% block content %}
 
 <div class="card card-total p-3 mb-4">
-    <form method="get" class="row g-2 align-items-end">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="mb-0 fw-semibold">Relatório Mensal</h5>
+    </div>
+    <div style="display: flex; justify-content: space-between;">
+        <form method="get" class="row g-2 align-items-end">
         <div class="col-auto">
             <label class="form-label mb-0 small text-muted">Mês</label>
             <select name="mes" class="form-select">
@@ -25,7 +29,13 @@
         <div class="col-auto">
             <button class="btn btn-primary"><i class="bi bi-filter-circle"></i> Filtrar</button>
         </div>
-    </form>
+    </form>    
+        <a href="{% url 'relatorio_mensal_pdf' %}?mes={{ mes }}&ano={{ ano }}"
+           class="btn btn-danger btn-sm"
+           title="Exportar PDF do período selecionado" style="height: 35px;">
+            <i class="bi bi-file-earmark-pdf-fill"></i> Exportar PDF
+        </a>
+    </div>
 </div>
 
 <h5 class="mb-3 text-muted">Resumo de {{ mes_nome }} de {{ ano }}</h5>

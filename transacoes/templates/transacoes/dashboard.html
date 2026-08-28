@@ -65,8 +65,7 @@
             {# Busca #}
             <div class="col-12 col-sm-5 col-lg-4">
                 <div class="input-group input-group-sm">
-                    <span class="input-group-text"><i class="bi bi-search"></i></span>
-                    <input type="text" name="busca" class="form-control"
+                    <input type="text" name="busca" id="campoBusca" class="form-control"
                            placeholder="Buscar por descrição ou valor…"
                            value="{{ busca }}" autocomplete="off">
                     {% if busca %}
@@ -75,6 +74,9 @@
                             <i class="bi bi-x"></i>
                         </a>
                     {% endif %}
+                    <button type="submit" class="btn btn-primary btn-sm" title="Buscar">
+                        <i class="bi bi-search"></i>
+                    </button>
                 </div>
             </div>
 
@@ -106,7 +108,6 @@
                         <option value="menor_valor" {% if ordenacao == 'menor_valor' %}selected{% endif %}>Menor valor</option>
                     </select>
                     <input type="hidden" name="tipo"  value="{{ filtro_tipo }}">
-                    <input type="hidden" name="busca" value="{{ busca }}">
                     <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-filter-circle"></i></button>
                 </div>
             </div>
