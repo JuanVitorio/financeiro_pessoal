@@ -1,0 +1,269 @@
+{% extends 'transacoes/base.html' %}
+
+{% block title %}Histórico Anual - Meu Financeiro{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<style>
+    .chart-container { position: relative; height: 360px; }
+    .month-btn {
+        font-size: 0.78rem;
+        padding: 0.25rem 0.55rem;
+        border-radius: 0.4rem;
+        transition: all .15s;
+    }
+    .month-btn.active { font-weight: 600; }
+    .detalhe-section { animation: fadeIn .25s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+</style>
+{% endblock %}
+
+{% block content %}
+
+{# ── Cabeçalho + seletor de ano ─────────────────────────────────────────────── #}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+    <h4 class="mb-0"><i class="bi bi-bar-chart-line-fill text-primary"></i> Histórico Anual</h4>
+    <form method="get" class="d-flex align-items-center gap-2">
+        {% if mes_detalhe %}
+            <input type="hidden" name="mes_detalhe" value="{{ mes_detalhe }}">
+        {% endif %}
+        <label class="form-label mb-0 small text-muted">Ano:</label>
+        <select name="ano" class="form-select form-select-sm" onchange="this.form.submit()" style="width:auto;">
+            {% for a in anos_disponiveis %}
+                <option value="{{ a }}" {% if a == ano %}selected{% endif %}>{{ a }}</option>
+            {% endfor %}
+        </select>
+    </form>
+</div>
+
+{# ── Cards de totais anuais ─────────────────────────────────────────────────── #}
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card card-total p-3 h-100">
+            <div class="d-flex align-items-center gap-3">
+                <div class="icon-circle bg-success-subtle text-success">
+                    <i class="bi bi-arrow-down-circle"></i>
+                </div>
+                <div>
+                    <div class="text-muted small">Entradas em {{ ano }}</div>
+                    <div class="fs-5 fw-bold valor-entrada">R$ {{ total_entradas_ano|floatformat:2 }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card card-total p-3 h-100">
+            <div class="d-flex align-items-center gap-3">
+                <div class="icon-circle bg-danger-subtle text-danger">
+                    <i class="bi bi-arrow-up-circle"></i>
+                </div>
+                <div>
+                    <div class="text-muted small">Gastos em {{ ano }}</div>
+                    <div class="fs-5 fw-bold valor-saida">R$ {{ total_saidas_ano|floatformat:2 }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card card-total p-3 h-100">
+            <div class="d-flex align-items-center gap-3">
+                <div class="icon-circle bg-primary-subtle text-primary">
+                    <i class="bi bi-piggy-bank"></i>
+                </div>
+                <div>
+                    <div class="text-muted small">Saldo do Ano</div>
+                    <div class="fs-5 fw-bold {% if saldo_ano >= 0 %}valor-entrada{% else %}valor-saida{% endif %}">
+                        R$ {{ saldo_ano|floatformat:2 }}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# ── Gráfico de barras ─────────────────────────────────────────────────────── #}
+<div class="card card-total mb-4">
+    <div class="card-header bg-white py-3 d-flex align-items-center justify-content-between">
+        <h5 class="mb-0"><i class="bi bi-bar-chart"></i> Entradas vs. Gastos — {{ ano }}</h5>
+        <span class="text-muted small">Passe o cursor sobre as barras para ver os valores</span>
+    </div>
+    <div class="card-body">
+        <div class="chart-container">
+            <canvas id="graficoAnual"></canvas>
+        </div>
+    </div>
+</div>
+
+{# ── Seletor de mês para detalhe ───────────────────────────────────────────── #}
+<div class="card card-total mb-4">
+    <div class="card-header bg-white py-3">
+        <h5 class="mb-0"><i class="bi bi-calendar3"></i> Relatório Detalhado por Mês</h5>
+    </div>
+    <div class="card-body">
+        <p class="text-muted small mb-3">Selecione um mês para ver o resumo e as movimentações do período:</p>
+        <form method="get" class="d-flex flex-wrap gap-2">
+            <input type="hidden" name="ano" value="{{ ano }}">
+            {% for num, nome in meses.items %}
+                <button type="submit" name="mes_detalhe" value="{{ num }}"
+                    class="btn month-btn {% if mes_detalhe == num %}btn-primary active{% else %}btn-outline-secondary{% endif %}">
+                    {{ nome }}
+                </button>
+            {% endfor %}
+            {% if mes_detalhe %}
+                <a href="?ano={{ ano }}" class="btn btn-sm btn-outline-danger month-btn align-self-center ms-2">
+                    <i class="bi bi-x-circle"></i> Limpar
+                </a>
+            {% endif %}
+        </form>
+    </div>
+</div>
+
+{# ── Detalhe do mês selecionado ────────────────────────────────────────────── #}
+{% if mes_detalhe %}
+<div class="detalhe-section">
+    <h5 class="text-muted mb-3">Resumo de {{ mes_detalhe_nome }} / {{ ano }}</h5>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="card card-total p-3">
+                <div class="text-muted small">Entradas</div>
+                <div class="fs-5 fw-bold valor-entrada">R$ {{ detalhe_entradas|floatformat:2 }}</div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card card-total p-3">
+                <div class="text-muted small">Gastos</div>
+                <div class="fs-5 fw-bold valor-saida">R$ {{ detalhe_saidas|floatformat:2 }}</div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card card-total p-3">
+                <div class="text-muted small">Saldo do Mês</div>
+                <div class="fs-5 fw-bold {% if detalhe_saldo >= 0 %}valor-entrada{% else %}valor-saida{% endif %}">
+                    R$ {{ detalhe_saldo|floatformat:2 }}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card card-total mb-4">
+        <div class="card-header bg-white py-3 d-flex align-items-center justify-content-between">
+            <h5 class="mb-0"><i class="bi bi-list-ul"></i> Movimentações de {{ mes_detalhe_nome }} / {{ ano }}</h5>
+            <a href="{% url 'relatorio_mensal' %}?mes={{ mes_detalhe }}&ano={{ ano }}"
+               class="btn btn-sm btn-outline-primary">
+                <i class="bi bi-box-arrow-up-right"></i> Abrir no Relatório Mensal
+            </a>
+        </div>
+        <div class="card-body p-0">
+            {% if transacoes_mes %}
+            <div class="table-responsive">
+                <table class="table table-transacoes align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Descrição</th>
+                            <th>Data</th>
+                            <th>Tipo</th>
+                            <th class="text-end">Valor</th>
+                            <th class="text-end">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for t in transacoes_mes %}
+                        <tr>
+                            <td>{{ t.descricao }}</td>
+                            <td>{{ t.data|date:"d/m/Y" }}</td>
+                            <td>
+                                {% if t.is_entrada %}
+                                    <span class="badge badge-entrada"><i class="bi bi-arrow-down-circle"></i> Entrada</span>
+                                {% else %}
+                                    <span class="badge badge-saida"><i class="bi bi-arrow-up-circle"></i> Saída</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end fw-semibold {% if t.is_entrada %}valor-entrada{% else %}valor-saida{% endif %}">
+                                {% if t.is_entrada %}+{% else %}-{% endif %} R$ {{ t.valor|floatformat:2 }}
+                            </td>
+                            <td class="text-end">
+                                <a href="{% url 'transacao_editar' t.pk %}" class="btn btn-sm btn-outline-secondary" title="Editar">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                <a href="{% url 'transacao_excluir' t.pk %}" class="btn btn-sm btn-outline-danger" title="Excluir">
+                                    <i class="bi bi-trash"></i>
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center text-muted py-5">
+                <i class="bi bi-inbox fs-1"></i>
+                <p class="mt-2 mb-0">Nenhuma transação em {{ mes_detalhe_nome }} de {{ ano }}.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+    const meses    = {{ chart_labels|safe }};
+    const entradas = {{ chart_entradas|safe }};
+    const saidas   = {{ chart_saidas|safe }};
+
+    const fmt = (v) => 'R$ ' + v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    const ctx = document.getElementById('graficoAnual');
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: meses,
+            datasets: [
+                {
+                    label: 'Entradas',
+                    data: entradas,
+                    backgroundColor: 'rgba(22, 163, 74, 0.80)',
+                    borderColor: 'rgba(22, 163, 74, 1)',
+                    borderWidth: 1,
+                    borderRadius: 4,
+                },
+                {
+                    label: 'Gastos',
+                    data: saidas,
+                    backgroundColor: 'rgba(211, 54, 54, 0.80)',
+                    borderColor: 'rgba(211, 54, 54, 1)',
+                    borderWidth: 1,
+                    borderRadius: 4,
+                },
+            ],
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+                legend: { position: 'top' },
+                tooltip: {
+                    callbacks: {
+                        label: (ctx) => ` ${ctx.dataset.label}: ${fmt(ctx.parsed.y)}`,
+                    },
+                },
+            },
+            scales: {
+                x: { grid: { display: false } },
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        callback: (v) => 'R$ ' + v.toLocaleString('pt-BR'),
+                    },
+                },
+            },
+        },
+    });
+})();
+</script>
+{% endblock %}

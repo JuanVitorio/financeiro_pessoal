@@ -4,6 +4,7 @@
 
 {% block content %}
 
+{# ── Cards de totais gerais ────────────────────────────────────────────────── #}
 <div class="row g-3 mb-4">
     <div class="col-md-4">
         <div class="card card-total p-3 h-100">
@@ -48,13 +49,71 @@
     </div>
 </div>
 
+{# ── Painel de movimentações ───────────────────────────────────────────────── #}
 <div class="card card-total">
-    <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
-        <h5 class="mb-0"><i class="bi bi-clock-history"></i> Movimentações Recentes</h5>
-        <a href="{% url 'transacao_criar' %}" class="btn btn-sm btn-outline-success">
-            <i class="bi bi-plus"></i> Adicionar
-        </a>
+    <div class="card-header bg-white py-3">
+        {# Título + botão Adicionar #}
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="mb-0"><i class="bi bi-clock-history"></i> Movimentações</h5>
+            <a href="{% url 'transacao_criar' %}" class="btn btn-sm btn-outline-success">
+                <i class="bi bi-plus"></i> Adicionar
+            </a>
+        </div>
+
+        {# ── Barra de busca + filtros ──────────────────────────────────────── #}
+        <form method="get" id="filtroForm" class="row g-2 align-items-end">
+            {# Busca #}
+            <div class="col-12 col-sm-5 col-lg-4">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text"><i class="bi bi-search"></i></span>
+                    <input type="text" name="busca" class="form-control"
+                           placeholder="Buscar por descrição ou valor…"
+                           value="{{ busca }}" autocomplete="off">
+                    {% if busca %}
+                        <a href="?tipo={{ filtro_tipo }}&ordem={{ ordenacao }}"
+                           class="btn btn-outline-secondary" title="Limpar busca">
+                            <i class="bi bi-x"></i>
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+
+            {# Filtro por tipo #}
+            <div class="col-auto">
+                <div class="btn-group btn-group-sm" role="group" aria-label="Filtrar por tipo">
+                    <a href="?busca={{ busca }}&tipo=todas&ordem={{ ordenacao }}"
+                       class="btn {% if filtro_tipo == 'todas' %}btn-dark{% else %}btn-outline-secondary{% endif %}">
+                        Todas
+                    </a>
+                    <a href="?busca={{ busca }}&tipo=entradas&ordem={{ ordenacao }}"
+                       class="btn {% if filtro_tipo == 'entradas' %}btn-success{% else %}btn-outline-success{% endif %}">
+                        <i class="bi bi-arrow-down-circle"></i> Entradas
+                    </a>
+                    <a href="?busca={{ busca }}&tipo=saidas&ordem={{ ordenacao }}"
+                       class="btn {% if filtro_tipo == 'saidas' %}btn-danger{% else %}btn-outline-danger{% endif %}">
+                        <i class="bi bi-arrow-up-circle"></i> Gastos
+                    </a>
+                </div>
+            </div>
+
+            {# Ordenação #}
+            <div class="col-auto">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text"><i class="bi bi-sort-down"></i></span>
+                    <select name="ordem" class="form-select form-select-sm" onchange="this.form.submit()" style="max-width:160px;">
+                        <option value="recentes"    {% if ordenacao == 'recentes'    %}selected{% endif %}>Mais recentes</option>
+                        <option value="maior_valor" {% if ordenacao == 'maior_valor' %}selected{% endif %}>Maior valor</option>
+                        <option value="menor_valor" {% if ordenacao == 'menor_valor' %}selected{% endif %}>Menor valor</option>
+                    </select>
+                    <input type="hidden" name="tipo"  value="{{ filtro_tipo }}">
+                    <input type="hidden" name="busca" value="{{ busca }}">
+                    <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-filter-circle"></i></button>
+                </div>
+            </div>
+        </form>
     </div>
+
+    {# ── Tabela de resultados ──────────────────────────────────────────────── #}
     <div class="card-body p-0">
         {% if transacoes %}
         <div class="table-responsive">
@@ -96,7 +155,7 @@
                 </tbody>
             </table>
         </div>
-        {% if total_registros > 10 %}
+        {% if not busca and filtro_tipo == 'todas' and total_registros > transacoes|length %}
         <div class="text-center py-3">
             <a href="{% url 'relatorio_mensal' %}" class="small">Ver todas as transações no relatório mensal &rarr;</a>
         </div>
@@ -104,12 +163,31 @@
         {% else %}
         <div class="text-center text-muted py-5">
             <i class="bi bi-inbox fs-1"></i>
-            <p class="mt-2 mb-0">Nenhuma transação cadastrada ainda.</p>
-            <a href="{% url 'transacao_criar' %}" class="btn btn-success btn-sm mt-3">
-                <i class="bi bi-plus-circle"></i> Cadastrar a primeira transação
-            </a>
+            {% if busca or filtro_tipo != 'todas' %}
+                <p class="mt-2 mb-0">Nenhuma transação encontrada com os filtros aplicados.</p>
+                <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary btn-sm mt-3">
+                    <i class="bi bi-x-circle"></i> Limpar filtros
+                </a>
+            {% else %}
+                <p class="mt-2 mb-0">Nenhuma transação cadastrada ainda.</p>
+                <a href="{% url 'transacao_criar' %}" class="btn btn-success btn-sm mt-3">
+                    <i class="bi bi-plus-circle"></i> Cadastrar a primeira transação
+                </a>
+            {% endif %}
         </div>
         {% endif %}
     </div>
 </div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+// Submite o formulário ao pressionar Enter no campo de busca
+document.getElementById('filtroForm').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') {
+        e.preventDefault();
+        this.submit();
+    }
+});
+</script>
 {% endblock %}
