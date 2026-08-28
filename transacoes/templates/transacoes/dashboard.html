@@ -1,0 +1,115 @@
+{% extends 'transacoes/base.html' %}
+
+{% block title %}Painel - Meu Financeiro{% endblock %}
+
+{% block content %}
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card card-total p-3 h-100">
+            <div class="d-flex align-items-center gap-3">
+                <div class="icon-circle bg-success-subtle text-success">
+                    <i class="bi bi-arrow-down-circle"></i>
+                </div>
+                <div>
+                    <div class="text-muted small">Total de Entradas</div>
+                    <div class="fs-4 fw-bold valor-entrada">R$ {{ total_entradas|floatformat:2 }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card card-total p-3 h-100">
+            <div class="d-flex align-items-center gap-3">
+                <div class="icon-circle bg-danger-subtle text-danger">
+                    <i class="bi bi-arrow-up-circle"></i>
+                </div>
+                <div>
+                    <div class="text-muted small">Total de Gastos</div>
+                    <div class="fs-4 fw-bold valor-saida">R$ {{ total_saidas|floatformat:2 }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card card-total p-3 h-100">
+            <div class="d-flex align-items-center gap-3">
+                <div class="icon-circle bg-primary-subtle text-primary">
+                    <i class="bi bi-piggy-bank"></i>
+                </div>
+                <div>
+                    <div class="text-muted small">Saldo Líquido Atual</div>
+                    <div class="fs-4 fw-bold {% if saldo >= 0 %}valor-entrada{% else %}valor-saida{% endif %}">
+                        R$ {{ saldo|floatformat:2 }}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card card-total">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+        <h5 class="mb-0"><i class="bi bi-clock-history"></i> Movimentações Recentes</h5>
+        <a href="{% url 'transacao_criar' %}" class="btn btn-sm btn-outline-success">
+            <i class="bi bi-plus"></i> Adicionar
+        </a>
+    </div>
+    <div class="card-body p-0">
+        {% if transacoes %}
+        <div class="table-responsive">
+            <table class="table table-transacoes align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Descrição</th>
+                        <th>Data</th>
+                        <th>Tipo</th>
+                        <th class="text-end">Valor</th>
+                        <th class="text-end">Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for t in transacoes %}
+                    <tr>
+                        <td>{{ t.descricao }}</td>
+                        <td>{{ t.data|date:"d/m/Y" }}</td>
+                        <td>
+                            {% if t.is_entrada %}
+                                <span class="badge badge-entrada"><i class="bi bi-arrow-down-circle"></i> Entrada</span>
+                            {% else %}
+                                <span class="badge badge-saida"><i class="bi bi-arrow-up-circle"></i> Saída</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end fw-semibold {% if t.is_entrada %}valor-entrada{% else %}valor-saida{% endif %}">
+                            {% if t.is_entrada %}+{% else %}-{% endif %} R$ {{ t.valor|floatformat:2 }}
+                        </td>
+                        <td class="text-end">
+                            <a href="{% url 'transacao_editar' t.pk %}" class="btn btn-sm btn-outline-secondary" title="Editar">
+                                <i class="bi bi-pencil"></i>
+                            </a>
+                            <a href="{% url 'transacao_excluir' t.pk %}" class="btn btn-sm btn-outline-danger" title="Excluir">
+                                <i class="bi bi-trash"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if total_registros > 10 %}
+        <div class="text-center py-3">
+            <a href="{% url 'relatorio_mensal' %}" class="small">Ver todas as transações no relatório mensal &rarr;</a>
+        </div>
+        {% endif %}
+        {% else %}
+        <div class="text-center text-muted py-5">
+            <i class="bi bi-inbox fs-1"></i>
+            <p class="mt-2 mb-0">Nenhuma transação cadastrada ainda.</p>
+            <a href="{% url 'transacao_criar' %}" class="btn btn-success btn-sm mt-3">
+                <i class="bi bi-plus-circle"></i> Cadastrar a primeira transação
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

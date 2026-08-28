@@ -1,0 +1,109 @@
+{% extends 'transacoes/base.html' %}
+
+{% block title %}Relatório Mensal - Meu Financeiro{% endblock %}
+
+{% block content %}
+
+<div class="card card-total p-3 mb-4">
+    <form method="get" class="row g-2 align-items-end">
+        <div class="col-auto">
+            <label class="form-label mb-0 small text-muted">Mês</label>
+            <select name="mes" class="form-select">
+                {% for num, nome in meses.items %}
+                    <option value="{{ num }}" {% if num == mes %}selected{% endif %}>{{ nome }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-auto">
+            <label class="form-label mb-0 small text-muted">Ano</label>
+            <select name="ano" class="form-select">
+                {% for a in anos_disponiveis %}
+                    <option value="{{ a }}" {% if a == ano %}selected{% endif %}>{{ a }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-auto">
+            <button class="btn btn-primary"><i class="bi bi-filter-circle"></i> Filtrar</button>
+        </div>
+    </form>
+</div>
+
+<h5 class="mb-3 text-muted">Resumo de {{ mes_nome }} de {{ ano }}</h5>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card card-total p-3">
+            <div class="text-muted small">Entradas</div>
+            <div class="fs-4 fw-bold valor-entrada">R$ {{ total_entradas|floatformat:2 }}</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card card-total p-3">
+            <div class="text-muted small">Gastos</div>
+            <div class="fs-4 fw-bold valor-saida">R$ {{ total_saidas|floatformat:2 }}</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card card-total p-3">
+            <div class="text-muted small">Saldo do Mês</div>
+            <div class="fs-4 fw-bold {% if saldo >= 0 %}valor-entrada{% else %}valor-saida{% endif %}">
+                R$ {{ saldo|floatformat:2 }}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card card-total">
+    <div class="card-header bg-white py-3">
+        <h5 class="mb-0"><i class="bi bi-list-ul"></i> Transações do Período</h5>
+    </div>
+    <div class="card-body p-0">
+        {% if transacoes %}
+        <div class="table-responsive">
+            <table class="table table-transacoes align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Descrição</th>
+                        <th>Data</th>
+                        <th>Tipo</th>
+                        <th class="text-end">Valor</th>
+                        <th class="text-end">Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for t in transacoes %}
+                    <tr>
+                        <td>{{ t.descricao }}</td>
+                        <td>{{ t.data|date:"d/m/Y" }}</td>
+                        <td>
+                            {% if t.is_entrada %}
+                                <span class="badge badge-entrada">Entrada</span>
+                            {% else %}
+                                <span class="badge badge-saida">Saída</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end fw-semibold {% if t.is_entrada %}valor-entrada{% else %}valor-saida{% endif %}">
+                            {% if t.is_entrada %}+{% else %}-{% endif %} R$ {{ t.valor|floatformat:2 }}
+                        </td>
+                        <td class="text-end">
+                            <a href="{% url 'transacao_editar' t.pk %}" class="btn btn-sm btn-outline-secondary" title="Editar">
+                                <i class="bi bi-pencil"></i>
+                            </a>
+                            <a href="{% url 'transacao_excluir' t.pk %}" class="btn btn-sm btn-outline-danger" title="Excluir">
+                                <i class="bi bi-trash"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center text-muted py-5">
+            <i class="bi bi-inbox fs-1"></i>
+            <p class="mt-2 mb-0">Nenhuma transação encontrada em {{ mes_nome }} de {{ ano }}.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
