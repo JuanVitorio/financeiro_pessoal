@@ -8,4 +8,5 @@ urlpatterns = [
     path('<int:pk>/editar/', views.transacao_editar, name='transacao_editar'),
     path('<int:pk>/excluir/', views.transacao_excluir, name='transacao_excluir'),
     path('relatorio/', views.relatorio_mensal, name='relatorio_mensal'),
+    path('historico/', views.historico_anual, name='historico_anual'),
 ]

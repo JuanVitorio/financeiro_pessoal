@@ -1,3 +1,4 @@
+import json
 from datetime import date
 
 from django.contrib import messages
@@ -24,16 +25,47 @@ def _calcular_totais(queryset):
 
 
 def dashboard(request):
-    """Painel principal: cards de totais + últimas movimentações."""
+    """Painel principal: cards de totais + últimas movimentações com busca e filtros."""
     todas_transacoes = Transacao.objects.all()
     total_entradas, total_saidas, saldo = _calcular_totais(todas_transacoes)
+
+    # ── Busca por descrição ou valor ──────────────────────────────────────────
+    busca = request.GET.get('busca', '').strip()
+    # ── Filtro por tipo ───────────────────────────────────────────────────────
+    filtro_tipo = request.GET.get('tipo', 'todas')
+    # ── Ordenação ─────────────────────────────────────────────────────────────
+    ordenacao = request.GET.get('ordem', 'recentes')
+
+    transacoes_filtradas = todas_transacoes
+
+    if busca:
+        from django.db.models import Q
+        transacoes_filtradas = transacoes_filtradas.filter(
+            Q(descricao__icontains=busca) | Q(valor__icontains=busca)
+        )
+
+    if filtro_tipo == 'entradas':
+        transacoes_filtradas = transacoes_filtradas.filter(tipo=Transacao.ENTRADA)
+    elif filtro_tipo == 'saidas':
+        transacoes_filtradas = transacoes_filtradas.filter(tipo=Transacao.SAIDA)
+
+    if ordenacao == 'maior_valor':
+        transacoes_filtradas = transacoes_filtradas.order_by('-valor')
+    elif ordenacao == 'menor_valor':
+        transacoes_filtradas = transacoes_filtradas.order_by('valor')
+    else:  # recentes (padrão)
+        transacoes_filtradas = transacoes_filtradas.order_by('-data', '-criado_em')
 
     context = {
         'total_entradas': total_entradas,
         'total_saidas': total_saidas,
         'saldo': saldo,
-        'transacoes': todas_transacoes[:10],
+        'transacoes': transacoes_filtradas,
         'total_registros': todas_transacoes.count(),
+        # Filtros ativos (para repopular os controles)
+        'busca': busca,
+        'filtro_tipo': filtro_tipo,
+        'ordenacao': ordenacao,
     }
     return render(request, 'transacoes/dashboard.html', context)
 
@@ -118,3 +150,73 @@ def relatorio_mensal(request):
         'anos_disponiveis': anos_disponiveis,
     }
     return render(request, 'transacoes/relatorio_mensal.html', context)
+
+
+def historico_anual(request):
+    """Histórico anual: gráfico de barras com entradas/saídas por mês."""
+    hoje = timezone.localdate()
+
+    try:
+        ano = int(request.GET.get('ano', hoje.year))
+    except (TypeError, ValueError):
+        ano = hoje.year
+
+    # Mês selecionado para o detalhe abaixo do gráfico (opcional)
+    try:
+        mes_detalhe = int(request.GET.get('mes_detalhe', 0))
+        if mes_detalhe not in range(1, 13):
+            mes_detalhe = 0
+    except (TypeError, ValueError):
+        mes_detalhe = 0
+
+    anos_disponiveis = sorted(
+        set(Transacao.objects.values_list('data__year', flat=True)) | {hoje.year},
+        reverse=True,
+    )
+
+    # ── Dados mensais para o gráfico ─────────────────────────────────────────
+    dados_meses = []
+    for mes in range(1, 13):
+        qs = Transacao.objects.filter(data__year=ano, data__month=mes)
+        entradas = float(qs.filter(tipo=Transacao.ENTRADA).aggregate(total=Sum('valor'))['total'] or 0)
+        saidas = float(qs.filter(tipo=Transacao.SAIDA).aggregate(total=Sum('valor'))['total'] or 0)
+        dados_meses.append({'mes': mes, 'nome': MESES_PT[mes], 'entradas': entradas, 'saidas': saidas})
+
+    # ── Totais anuais ─────────────────────────────────────────────────────────
+    qs_ano = Transacao.objects.filter(data__year=ano)
+    total_entradas_ano, total_saidas_ano, saldo_ano = _calcular_totais(qs_ano)
+
+    # ── Detalhe do mês selecionado ────────────────────────────────────────────
+    transacoes_mes = None
+    detalhe_entradas = detalhe_saidas = detalhe_saldo = 0
+    mes_detalhe_nome = ''
+    if mes_detalhe:
+        transacoes_mes = Transacao.objects.filter(data__year=ano, data__month=mes_detalhe)
+        detalhe_entradas, detalhe_saidas, detalhe_saldo = _calcular_totais(transacoes_mes)
+        mes_detalhe_nome = MESES_PT.get(mes_detalhe, '')
+
+    # ── Serializa dados do gráfico como JSON para o template ─────────────────
+    chart_labels = json.dumps(list(MESES_PT.values()), ensure_ascii=False)
+    chart_entradas = json.dumps([d['entradas'] for d in dados_meses])
+    chart_saidas = json.dumps([d['saidas'] for d in dados_meses])
+
+    context = {
+        'ano': ano,
+        'anos_disponiveis': anos_disponiveis,
+        'dados_meses': dados_meses,
+        'chart_labels': chart_labels,
+        'chart_entradas': chart_entradas,
+        'chart_saidas': chart_saidas,
+        'total_entradas_ano': total_entradas_ano,
+        'total_saidas_ano': total_saidas_ano,
+        'saldo_ano': saldo_ano,
+        'mes_detalhe': mes_detalhe,
+        'mes_detalhe_nome': mes_detalhe_nome,
+        'transacoes_mes': transacoes_mes,
+        'detalhe_entradas': detalhe_entradas,
+        'detalhe_saidas': detalhe_saidas,
+        'detalhe_saldo': detalhe_saldo,
+        'meses': MESES_PT,
+    }
+    return render(request, 'transacoes/historico_anual.html', context)
+
